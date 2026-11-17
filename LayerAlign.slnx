@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LayerAlign.App/LayerAlign.App.csproj" />
+    <Project Path="src/LayerAlign.Core/LayerAlign.Core.csproj" />
+  </Folder>
+</Solution>

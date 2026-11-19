@@ -1,9 +1,9 @@
-﻿<Window x:Class="LayerAlign.App.MainWindow"
+<Window x:Class="LayerAlign.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Наложение изображений"
-        Width="1000" Height="650" MinWidth="720" MinHeight="460"
-        WindowStartupLocation="CenterScreen">
+        xmlns:local="clr-namespace:LayerAlign.App"
+        Title="Наложение изображений" Width="1000" Height="700"
+        MinWidth="780" MinHeight="620" WindowStartupLocation="CenterScreen">
     <DockPanel>
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="_Файл">
@@ -15,6 +15,9 @@
             </MenuItem>
             <MenuItem Header="_Справка" IsEnabled="False"/>
         </Menu>
+        <StatusBar DockPanel.Dock="Bottom">
+            <TextBlock x:Name="Status" Text="Добавьте изображения и отметьте по две соответствующие точки." TextWrapping="Wrap"/>
+        </StatusBar>
         <Grid Margin="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="240"/>
@@ -27,35 +30,30 @@
                     <Setter Property="Padding" Value="8,4"/>
                 </Style>
             </Grid.Resources>
-
-            <DockPanel Grid.Column="0">
-                <TextBlock DockPanel.Dock="Top" Text="Слои" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <WrapPanel DockPanel.Dock="Top" IsEnabled="False">
-                    <Button Content="Добавить"/>
-                    <Button Content="Заменить"/>
-                    <Button Content="Удалить"/>
-                    <Button Content="↑" ToolTip="Поднять слой"/>
-                    <Button Content="↓" ToolTip="Опустить слой"/>
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Слои · верхний поверх нижнего" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <WrapPanel DockPanel.Dock="Top">
+                    <Button Content="Добавить" Click="AddImages"/>
+                    <Button Content="Заменить" Click="ReplaceImage"/>
+                    <Button Content="Удалить" Click="DeleteLayer"/>
+                    <Button Content="↑" Click="MoveUp" ToolTip="Поднять слой"/>
+                    <Button Content="↓" Click="MoveDown" ToolTip="Опустить слой"/>
                 </WrapPanel>
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" IsEnabled="False">
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                     <WrapPanel>
-                        <Button Content="Точка 1"/>
-                        <Button Content="Точка 2"/>
+                        <Button Content="Точка 1" Click="SetPoint1"/>
+                        <Button Content="Точка 2" Click="SetPoint2"/>
                     </WrapPanel>
-                    <Label Content="Прозрачность" Target="{Binding ElementName=OpacitySlider}" Padding="0,4"/>
-                    <Slider x:Name="OpacitySlider" Minimum="0" Maximum="100" Value="100" Margin="0,0,0,8"/>
-                    <Button Content="Наложить" HorizontalAlignment="Left"/>
-                    <CheckBox Content="Круг сравнения" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="PointInfo" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <Label Content="Непрозрачность" Target="{Binding ElementName=OpacitySlider}" Padding="0,4"/>
+                    <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Value="1" IsEnabled="False" Margin="0,0,0,8"/>
+                    <Button Content="Наложить" HorizontalAlignment="Left" IsEnabled="False"/>
+                    <CheckBox Content="Круг сравнения" Margin="0,4,0,8" IsEnabled="False"/>
+                    <Button Content="Вписать в окно" Click="FitView" HorizontalAlignment="Left"/>
                 </StackPanel>
-                <ListBox AutomationProperties.Name="Слои"/>
+                <ListBox x:Name="LayerList" DisplayMemberPath="Name" SelectionChanged="SelectLayer" AutomationProperties.Name="Слои"/>
             </DockPanel>
-
-            <Border Grid.Column="2" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
-                    BorderThickness="1" Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}">
-                <TextBlock Text="Нет открытых изображений"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
-            </Border>
+            <local:ImageViewport x:Name="Viewport" Grid.Column="2"/>
         </Grid>
     </DockPanel>
 </Window>

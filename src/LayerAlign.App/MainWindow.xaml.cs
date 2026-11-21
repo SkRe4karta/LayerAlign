@@ -11,7 +11,7 @@ public partial class MainWindow : Window
 {
     private AlignmentProject project = new();
     private readonly Dictionary<ImageLayer, BitmapSource> images = [];
-    private ImageLayer? Selected => LayerList.SelectedItem as ImageLayer;
+    private ImageLayer? Selected => LayerList?.SelectedItem as ImageLayer;
 
     public MainWindow()
     {
@@ -80,12 +80,14 @@ public partial class MainWindow : Window
 
     private void MoveLayer(int delta)
     {
+        var overlay = Viewport.IsOverlay;
         var index = LayerList.SelectedIndex;
         var next = index + delta;
         if (index < 0 || next < 0 || next >= project.Layers.Count) return;
         project.Layers.Move(index, next);
         LayerList.SelectedIndex = next;
-        ShowSelected();
+        if (overlay) Run(() => ShowOverlay());
+        else ShowSelected();
     }
 
     private void SelectLayer(object sender, SelectionChangedEventArgs e) => ShowSelected();
@@ -94,6 +96,7 @@ public partial class MainWindow : Window
     {
         Viewport.PointToSet = 0;
         var layer = Selected;
+        OpacitySlider.Value = layer?.Opacity ?? 1;
         Viewport.ShowImage(layer, layer is null ? null : images[layer], fit);
         UpdatePointInfo();
         Status.Text = layer is null ? "Добавьте изображения." : $"Исходник · {layer.Name}. Колесо — масштаб, средняя кнопка — перемещение.";
@@ -125,4 +128,25 @@ public partial class MainWindow : Window
     }
 
     private void FitView(object sender, RoutedEventArgs e) => Viewport.Fit();
+
+    private void AlignImages(object sender, RoutedEventArgs e) => Run(() => ShowOverlay());
+
+    private void ShowOverlay(bool fit = true)
+    {
+        Viewport.ShowOverlay(new OverlayScene(project, images), fit);
+        Status.Text = "Наложение. Нижний слой — основа. Колесо — масштаб, средняя кнопка — перемещение.";
+    }
+
+    private void ChangeOpacity(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (Selected is not { } layer) return;
+        layer.Opacity = e.NewValue;
+        Viewport.InvalidateVisual();
+    }
+
+    private void ToggleCircle(object sender, RoutedEventArgs e)
+    {
+        Viewport.ComparisonCircle = CircleToggle.IsChecked == true;
+        Viewport.InvalidateVisual();
+    }
 }

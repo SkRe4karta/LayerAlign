@@ -14,6 +14,10 @@ public sealed class ImageViewport : FrameworkElement
     private double zoom = 1;
     private Vector offset;
     private Point? dragStart;
+    private OverlayScene? scene;
+    private Point? cursor;
+    public bool ComparisonCircle { get; set; }
+    internal bool IsOverlay => scene is not null;
     public int PointToSet { get; set; }
     public event Action<ImagePoint>? PointPicked;
 
@@ -26,6 +30,7 @@ public sealed class ImageViewport : FrameworkElement
 
     public void ShowImage(ImageLayer? selected, BitmapSource? bitmap, bool fit = true)
     {
+        scene = null;
         layer = selected;
         image = bitmap;
         if (fit) Fit();
@@ -34,15 +39,39 @@ public sealed class ImageViewport : FrameworkElement
 
     public void Fit()
     {
-        if (image is null || ActualWidth <= 0 || ActualHeight <= 0) return;
-        zoom = Math.Min(ActualWidth / image.PixelWidth, ActualHeight / image.PixelHeight) * 0.94;
-        offset = new Vector((ActualWidth - image.PixelWidth * zoom) / 2, (ActualHeight - image.PixelHeight * zoom) / 2);
+        if (ActualWidth <= 0 || ActualHeight <= 0) return;
+        var bounds = scene?.Bounds ?? (image is null ? Rect.Empty : new Rect(0, 0, image.PixelWidth, image.PixelHeight));
+        if (bounds.IsEmpty) return;
+        zoom = Math.Min(ActualWidth / bounds.Width, ActualHeight / bounds.Height) * 0.94;
+        offset = new Vector((ActualWidth - bounds.Width * zoom) / 2 - bounds.X * zoom,
+            (ActualHeight - bounds.Height * zoom) / 2 - bounds.Y * zoom);
+        InvalidateVisual();
+    }
+
+    internal void ShowOverlay(OverlayScene overlay, bool fit = true)
+    {
+        scene = overlay;
+        PointToSet = 0;
+        if (fit) Fit();
         InvalidateVisual();
     }
 
     protected override void OnRender(DrawingContext dc)
     {
         dc.DrawRectangle(Brushes.Gainsboro, null, new Rect(RenderSize));
+        if (scene is not null)
+        {
+            dc.PushTransform(new TranslateTransform(offset.X, offset.Y));
+            dc.PushTransform(new ScaleTransform(zoom, zoom));
+            Point? hole = ComparisonCircle && cursor is { } p
+                ? new Point((p.X - offset.X) / zoom, (p.Y - offset.Y) / zoom) : null;
+            scene.Draw(dc, hole, 60 / zoom);
+            dc.Pop();
+            dc.Pop();
+            if (ComparisonCircle && cursor is { } center)
+                dc.DrawEllipse(null, new Pen(Brushes.DimGray, 1), center, 60, 60);
+            return;
+        }
         if (image is null) return;
         dc.PushTransform(new TranslateTransform(offset.X, offset.Y));
         dc.PushTransform(new ScaleTransform(zoom, zoom));
@@ -85,11 +114,20 @@ public sealed class ImageViewport : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        cursor = e.GetPosition(this);
+        if (ComparisonCircle) InvalidateVisual();
         if (dragStart is not { } start) return;
         var next = e.GetPosition(this);
         offset += next - start;
         dragStart = next;
         InvalidateVisual();
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        cursor = null;
+        InvalidateVisual();
+        base.OnMouseLeave(e);
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)

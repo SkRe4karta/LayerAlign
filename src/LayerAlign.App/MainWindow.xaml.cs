@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using LayerAlign.Core;
 using Microsoft.Win32;
@@ -11,6 +12,7 @@ public partial class MainWindow : Window
 {
     private AlignmentProject project = new();
     private readonly Dictionary<ImageLayer, BitmapSource> images = [];
+    private string? projectPath;
     private ImageLayer? Selected => LayerList?.SelectedItem as ImageLayer;
 
     public MainWindow()
@@ -18,6 +20,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         LayerList.ItemsSource = project.Layers;
         Viewport.PointPicked += PickPoint;
+        PreviewKeyDown += HandleKeys;
     }
 
     private void Run(Action operation)
@@ -148,5 +151,81 @@ public partial class MainWindow : Window
     {
         Viewport.ComparisonCircle = CircleToggle.IsChecked == true;
         Viewport.InvalidateVisual();
+    }
+
+    private void OpenProject(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = "Проект наложения|*.json" };
+        if (dialog.ShowDialog(this) == true) Run(() => LoadProject(dialog.FileName));
+    }
+
+    private void SaveProject(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { Filter = "Проект наложения|*.json",
+            FileName = projectPath ?? "project.json", DefaultExt = ".json" };
+        if (dialog.ShowDialog(this) != true) return;
+        Run(() =>
+        {
+            if (images.Keys.Any(layer => string.Equals(layer.FilePath, dialog.FileName, StringComparison.OrdinalIgnoreCase)))
+                throw new IOException("Выберите имя, отличающееся от имени исходного изображения.");
+            ProjectFile.Save(project, dialog.FileName);
+            projectPath = dialog.FileName;
+            Status.Text = "Проект сохранён.";
+        });
+    }
+
+    private void LoadProject(string path)
+    {
+        var loaded = ProjectFile.Load(path);
+        var loadedImages = loaded.Layers.ToDictionary(layer => layer, layer => ImageFiles.Load(layer.FilePath));
+        foreach (var layer in loaded.Layers)
+        {
+            var bitmap = loadedImages[layer];
+            foreach (var point in new[] { layer.Point1, layer.Point2 })
+            {
+                if (point is { } p && (!double.IsFinite(p.X) || !double.IsFinite(p.Y) ||
+                    p.X < 0 || p.Y < 0 || p.X >= bitmap.PixelWidth || p.Y >= bitmap.PixelHeight))
+                    throw new InvalidDataException($"Точка слоя «{layer.Name}» находится за границами изображения.");
+            }
+        }
+        var complete = loaded.Layers.Count > 0 && loaded.Layers.All(layer => layer.Point1.HasValue && layer.Point2.HasValue);
+        var overlay = complete ? new OverlayScene(loaded, loadedImages) : null;
+        // Текущий сеанс меняется только после полной проверки нового.
+        LayerList.ItemsSource = null;
+        project = loaded;
+        images.Clear();
+        foreach (var item in loadedImages) images.Add(item.Key, item.Value);
+        LayerList.ItemsSource = project.Layers;
+        LayerList.SelectedIndex = project.Layers.Count > 0 ? 0 : -1;
+        projectPath = Path.GetFullPath(path);
+        ShowSelected();
+        if (overlay is not null)
+        {
+            Viewport.ShowOverlay(overlay);
+            Status.Text = "Проект загружен. Показано наложение.";
+        }
+    }
+
+    internal void OpenArguments(string[] args)
+    {
+        if (args.Length == 0) return;
+        Run(() =>
+        {
+            if (args.Length == 1 && Path.GetExtension(args[0]).Equals(".json", StringComparison.OrdinalIgnoreCase))
+                LoadProject(args[0]);
+            else
+            {
+                if (args.Any(path => Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase)))
+                    throw new ArgumentException("Передайте один JSON или список изображений.");
+                AddPaths(args);
+            }
+        });
+    }
+
+    private void HandleKeys(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control) return;
+        if (e.Key == Key.O) { OpenProject(this, new RoutedEventArgs()); e.Handled = true; }
+        if (e.Key == Key.S) { SaveProject(this, new RoutedEventArgs()); e.Handled = true; }
     }
 }

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 
 namespace LayerAlign.Core;
 
@@ -17,6 +18,7 @@ public sealed class ImageLayer : INotifyPropertyChanged
         get => filePath;
         set { filePath = value; Changed(); Changed(nameof(Name)); }
     }
+    [JsonIgnore]
     public string Name => Path.GetFileName(FilePath);
     public double Opacity
     {

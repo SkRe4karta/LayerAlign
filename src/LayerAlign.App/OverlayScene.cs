@@ -46,4 +46,26 @@ internal sealed class OverlayScene
             if (clip) dc.Pop();
         }
     }
+
+    public RenderTargetBitmap RenderBitmap()
+    {
+        var left = Math.Floor(Bounds.Left);
+        var top = Math.Floor(Bounds.Top);
+        var width = Math.Ceiling(Bounds.Right) - left;
+        var height = Math.Ceiling(Bounds.Bottom) - top;
+        if (!double.IsFinite(width * height) || width < 1 || height < 1 ||
+            width > 32767 || height > 32767 || width * height > 50_000_000)
+            throw new InvalidOperationException("Результат слишком большой для экспорта. Проверьте соответствие точек. Предел — 50 миллионов пикселей и 32767 по стороне.");
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.PushTransform(new TranslateTransform(-left, -top));
+            Draw(dc);
+            dc.Pop();
+        }
+        var result = new RenderTargetBitmap((int)width, (int)height, 96, 96, PixelFormats.Pbgra32);
+        result.Render(visual);
+        result.Freeze();
+        return result;
+    }
 }

@@ -10,10 +10,10 @@
                 <MenuItem Header="Открыть проект…" InputGestureText="Ctrl+O" Click="OpenProject"/>
                 <MenuItem Header="Сохранить проект…" InputGestureText="Ctrl+S" Click="SaveProject"/>
                 <Separator/>
-                <MenuItem Header="Экспортировать PNG…" IsEnabled="False"/>
-                <MenuItem Header="Копировать результат" IsEnabled="False"/>
+                <MenuItem Header="Экспортировать PNG…" Click="ExportPng"/>
+                <MenuItem Header="Копировать результат" Click="CopyResult"/>
             </MenuItem>
-            <MenuItem Header="_Справка" IsEnabled="False"/>
+            <MenuItem Header="_Справка" InputGestureText="F1" Click="ShowHelp"/>
         </Menu>
         <StatusBar DockPanel.Dock="Bottom">
             <TextBlock x:Name="Status" Text="Добавьте изображения и отметьте по две соответствующие точки." TextWrapping="Wrap"/>

@@ -209,6 +209,11 @@ public partial class MainWindow : Window
     internal void OpenArguments(string[] args)
     {
         if (args.Length == 0) return;
+        if (args.Length == 1 && args[0] is "--help" or "-h" or "/?")
+        {
+            ShowHelp(this, new RoutedEventArgs());
+            return;
+        }
         Run(() =>
         {
             if (args.Length == 1 && Path.GetExtension(args[0]).Equals(".json", StringComparison.OrdinalIgnoreCase))
@@ -224,8 +229,69 @@ public partial class MainWindow : Window
 
     private void HandleKeys(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F1)
+        {
+            ShowHelp(this, new RoutedEventArgs());
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         if (e.Key == Key.O) { OpenProject(this, new RoutedEventArgs()); e.Handled = true; }
         if (e.Key == Key.S) { SaveProject(this, new RoutedEventArgs()); e.Handled = true; }
     }
+
+    private void ExportPng(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { Filter = "PNG|*.png", FileName = "overlay.png", DefaultExt = ".png" };
+        if (dialog.ShowDialog(this) != true) return;
+        Run(() =>
+        {
+            if (images.Keys.Any(layer => string.Equals(layer.FilePath, dialog.FileName, StringComparison.OrdinalIgnoreCase)))
+                throw new IOException("Выберите имя, отличающееся от имени исходного изображения.");
+            var result = new OverlayScene(project, images).RenderBitmap();
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(result));
+            // Сначала кодируем в память, затем заменяем файл.
+            using var stream = new MemoryStream();
+            encoder.Save(stream);
+            File.WriteAllBytes(dialog.FileName, stream.ToArray());
+            Status.Text = $"PNG сохранён · {result.PixelWidth} × {result.PixelHeight}.";
+        });
+    }
+
+    private void CopyResult(object sender, RoutedEventArgs e) => Run(() =>
+    {
+        Clipboard.SetImage(new OverlayScene(project, images).RenderBitmap());
+        Status.Text = "Результат скопирован в буфер обмена.";
+    });
+
+    private void ShowHelp(object sender, RoutedEventArgs e) => MessageBox.Show(this,
+        """
+        1. Добавьте изображения. Верхние слои рисуются поверх нижнего.
+        2. Выберите слой. Нажмите «Точка 1» и щёлкните по первой детали.
+        3. Поставьте «Точку 2» на другой детали. Повторите на каждом слое
+           в том же порядке. Разнесите точки подальше для точного совмещения.
+        4. Нажмите «Наложить». Нижний слой служит основой.
+
+        Колесо мыши — масштаб вокруг курсора.
+        Средняя кнопка мыши — перемещение.
+        «Вписать в окно» — показать изображение целиком.
+        Непрозрачность — видимость выбранного слоя от 0 до 100%.
+        Круг сравнения — временное отверстие в верхнем слое под курсором.
+        Выбор слоя возвращает его исходник. «Наложить» показывает результат.
+        Замена изображения очищает его точки.
+
+        Ctrl+O — открыть JSON. Ctrl+S — сохранить JSON. F1 — справка.
+        JSON хранит пути к исходным изображениям, точки, порядок и прозрачность.
+        Сохраняйте исходники рядом с проектом при переносе на другой компьютер.
+        Экспорт PNG и копирование включают все слои, без меток и круга.
+
+        Запуск из PowerShell
+        .\LayerAlign.App.exe "old.png" "new.png"
+        .\LayerAlign.App.exe "project.json"
+        .\LayerAlign.App.exe --help
+
+        PNG, JPEG, TIFF (первая страница), BMP и HEIF/HEIC.
+        Для HEIF/HEIC нужны совместимые кодеки HEIF/HEVC в Windows.
+        """, "Управление и параметры запуска", MessageBoxButton.OK, MessageBoxImage.Information);
 }

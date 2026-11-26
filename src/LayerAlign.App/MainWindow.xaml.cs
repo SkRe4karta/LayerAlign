@@ -111,7 +111,7 @@ public partial class MainWindow : Window
     private void StartPoint(int number)
     {
         if (Selected is null) return;
-        ShowSelected(false);
+        ShowSelected(Viewport.IsOverlay);
         Viewport.PointToSet = number;
         Status.Text = $"Щёлкните по изображению, чтобы установить точку {number}.";
     }

@@ -23,7 +23,13 @@ public sealed class ImageLayer : INotifyPropertyChanged
     public double Opacity
     {
         get => opacity;
-        set { opacity = Math.Clamp(value, 0, 1); Changed(); }
+        set
+        {
+            if (!double.IsFinite(value) || value < 0 || value > 1)
+                throw new ArgumentOutOfRangeException(nameof(value), "Непрозрачность должна быть от 0 до 1.");
+            opacity = value;
+            Changed();
+        }
     }
     public ImagePoint? Point1
     {

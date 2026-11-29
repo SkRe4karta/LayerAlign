@@ -251,10 +251,16 @@ public partial class MainWindow : Window
             var result = new OverlayScene(project, images).RenderBitmap();
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(result));
-            // Сначала кодируем в память, затем заменяем файл.
-            using var stream = new MemoryStream();
-            encoder.Save(stream);
-            File.WriteAllBytes(dialog.FileName, stream.ToArray());
+            var temporaryPath = Path.Combine(Path.GetDirectoryName(dialog.FileName)!, $".{Guid.NewGuid():N}.tmp");
+            try
+            {
+                using (var stream = File.Create(temporaryPath)) encoder.Save(stream);
+                File.Move(temporaryPath, dialog.FileName, true);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+            }
             Status.Text = $"PNG сохранён · {result.PixelWidth} × {result.PixelHeight}.";
         });
     }

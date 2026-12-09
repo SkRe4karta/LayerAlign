@@ -1,9 +1,11 @@
 using System.ComponentModel;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using System.Windows.Media;
 using LayerAlign.Core;
 using Microsoft.Win32;
 
@@ -12,7 +14,8 @@ namespace LayerAlign.App;
 public partial class MainWindow : Window
 {
     private readonly ProjectSession session = new();
-    private ImageLayer? Selected => LayerList?.SelectedItem as ImageLayer;
+    private readonly ObservableCollection<LayerEntry> layerEntries = [];
+    private ImageLayer? Selected => (LayerList?.SelectedItem as LayerEntry)?.Layer;
     private bool ready;
     private bool updating;
 
@@ -20,7 +23,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ready = true;
-        LayerList.ItemsSource = session.Project.Layers;
+        LayerList.ItemsSource = layerEntries;
         session.Changed += SessionChanged;
         Viewport.PointPicked += PickPoint;
         Viewport.PointMoved += MovePoint;
@@ -43,11 +46,29 @@ public partial class MainWindow : Window
 
     private void SessionChanged(bool geometryChanged)
     {
-        if (!ReferenceEquals(LayerList.ItemsSource, session.Project.Layers))
-            LayerList.ItemsSource = session.Project.Layers;
-        if (geometryChanged) SetEditMode(false);
+        if (geometryChanged)
+        {
+            RefreshLayerEntries();
+            SetEditMode(false);
+            UpdateSelection(false);
+        }
         else Viewport.InvalidateVisual();
         UpdateControls();
+    }
+
+    private void RefreshLayerEntries()
+    {
+        var layers = session.Project.Layers;
+        if (layerEntries.Count == layers.Count && layerEntries.Select(entry => entry.Layer).SequenceEqual(layers) &&
+            layerEntries.All(entry => ReferenceEquals(entry.Thumbnail, session.Images[entry.Layer]))) return;
+        var selected = Selected;
+        updating = true;
+        layerEntries.Clear();
+        for (var index = 0; index < layers.Count; index++)
+            layerEntries.Add(new LayerEntry(layers[index], session.Images[layers[index]],
+                index == layers.Count - 1 ? "Основа" : ""));
+        LayerList.SelectedItem = layerEntries.FirstOrDefault(entry => entry.Layer == selected) ?? layerEntries.FirstOrDefault();
+        updating = false;
     }
 
     private void AddImages(object sender, RoutedEventArgs e)
@@ -61,6 +82,7 @@ public partial class MainWindow : Window
     {
         session.Add(paths);
         if (session.Project.Layers.Count > 0) LayerList.SelectedIndex = 0;
+        UpdateSelection(true);
     }
 
     private void ReplaceImage(object sender, RoutedEventArgs e)
@@ -77,6 +99,7 @@ public partial class MainWindow : Window
         var index = LayerList.SelectedIndex;
         session.Remove(layer);
         LayerList.SelectedIndex = Math.Min(index, session.Project.Layers.Count - 1);
+        UpdateSelection(true);
     }
 
     private void MoveUp(object sender, RoutedEventArgs e) => MoveLayer(-1);
@@ -93,7 +116,7 @@ public partial class MainWindow : Window
 
     private void SelectLayer(object sender, SelectionChangedEventArgs e)
     {
-        if (!ready) return;
+        if (!ready || updating) return;
         if (!Viewport.IsOverlay) Viewport.PointToSet = 0;
         UpdateSelection(true);
     }
@@ -168,6 +191,8 @@ public partial class MainWindow : Window
         Point2Button.IsEnabled = selected;
         Point1Button.FontWeight = Viewport.PointToSet == 1 ? FontWeights.Bold : FontWeights.Normal;
         Point2Button.FontWeight = Viewport.PointToSet == 2 ? FontWeights.Bold : FontWeights.Normal;
+        Point1Button.Background = (Brush)FindResource(Viewport.PointToSet == 1 ? "AccentSoftBrush" : "PanelBrush");
+        Point2Button.Background = (Brush)FindResource(Viewport.PointToSet == 2 ? "AccentSoftBrush" : "PanelBrush");
         OpacitySlider.IsEnabled = selected;
         var error = session.AlignmentError();
         AlignButton.IsEnabled = error is null;
@@ -175,11 +200,20 @@ public partial class MainWindow : Window
         ExportMenu.IsEnabled = error is null;
         CopyMenu.IsEnabled = error is null;
         CircleToggle.IsEnabled = Viewport.IsOverlay && session.Project.Layers.Count > 1;
+        OverlayModeItem.IsEnabled = error is null;
+        ActualSizeButton.IsEnabled = FitButton.IsEnabled = selected || Viewport.IsOverlay;
+        EmptyState.Visibility = session.Project.Layers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Readiness.Visibility = session.Project.Layers.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        Readiness.Text = Viewport.PointToSet != 0 ? $"Щёлкните для точки {Viewport.PointToSet}. Esc — отмена." :
+            Viewport.IsOverlay ? "Колесо — масштаб · средняя кнопка — перемещение" :
+            error ?? "Точки готовы. Можно выполнить наложение.";
         static string Format(ImagePoint? p) => p is { } point ? $"{point.X:F1}, {point.Y:F1}" : "не задана";
         PointInfo.Text = Selected is { } layer ? $"Точка 1 · {Format(layer.Point1)}\nТочка 2 · {Format(layer.Point2)}" : "";
     }
 
     private void FitView(object sender, RoutedEventArgs e) => Viewport.Fit();
+    private void ResizeSidebar(object sender, SizeChangedEventArgs e) =>
+        LayerSettings.MaxHeight = Math.Clamp(e.NewSize.Height - 210, 170, 298);
     private void ActualSize(object sender, RoutedEventArgs e) => Viewport.ActualSize();
     private void ChangeRadius(object sender, RoutedPropertyChangedEventArgs<double> e)
     {

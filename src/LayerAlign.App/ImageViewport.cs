@@ -119,14 +119,15 @@ public sealed class ImageViewport : FrameworkElement
         dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(226, 231, 238)), null, new Rect(RenderSize));
         if (scene is not null)
         {
+            var radius = CircleRadius / VisualTreeHelper.GetDpi(this).DpiScaleX;
             dc.PushTransform(new TranslateTransform(offset.X, offset.Y));
             dc.PushTransform(new ScaleTransform(zoom, zoom));
             Point? hole = ComparisonCircle && cursor is { } p ? ToImagePoint(p) : null;
-            scene.Draw(dc, hole, CircleRadius / zoom);
+            scene.Draw(dc, hole, radius / zoom);
             dc.Pop();
             dc.Pop();
             if (ComparisonCircle && cursor is { } center)
-                dc.DrawEllipse(null, new Pen(Brushes.DimGray, 1), center, CircleRadius, CircleRadius);
+                dc.DrawEllipse(null, new Pen(Brushes.DimGray, 1), center, radius, radius);
             return;
         }
         if (image is null) return;

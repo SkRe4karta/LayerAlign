@@ -3,13 +3,78 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:LayerAlign.App"
         Title="Наложение изображений" Width="1000" Height="700"
-        MinWidth="780" MinHeight="620" WindowStartupLocation="CenterScreen">
+        MinWidth="780" MinHeight="620" WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="13" Foreground="#243147" Background="#F3F5F8"
+        UseLayoutRounding="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#2563EB"/>
+        <SolidColorBrush x:Key="AccentSoftBrush" Color="#EAF1FF"/>
+        <SolidColorBrush x:Key="LineBrush" Color="#D9E1EC"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#607087"/>
+        <local:PointStatusConverter x:Key="PointStatus"/>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
+            <Setter Property="Foreground" Value="#243147"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="Surface" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style TargetType="ToolTip">
+            <Setter Property="MaxWidth" Value="400"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="Margin" Value="0,6,0,8"/>
+            <Setter Property="MinHeight" Value="24"/>
+        </Style>
+    </Window.Resources>
     <DockPanel>
-        <Menu DockPanel.Dock="Top">
+        <Menu DockPanel.Dock="Top" Background="White" Padding="8,4">
             <MenuItem Header="_Файл">
                 <MenuItem Header="Новый проект" InputGestureText="Ctrl+N" Click="NewProject"/>
                 <MenuItem Header="Открыть проект…" InputGestureText="Ctrl+O" Click="OpenProject"/>
-                <MenuItem Header="Сохранить проект…" InputGestureText="Ctrl+S" Click="SaveProject"/>
+                <Separator/>
+                <MenuItem Header="Сохранить" InputGestureText="Ctrl+S" Click="SaveProject"/>
                 <MenuItem Header="Сохранить как…" InputGestureText="Ctrl+Shift+S" Click="SaveProjectAs"/>
                 <Separator/>
                 <MenuItem x:Name="ExportMenu" Header="Экспортировать PNG…" Click="ExportPng"/>
@@ -17,61 +82,152 @@
             </MenuItem>
             <MenuItem Header="_Справка" InputGestureText="F1" Click="ShowHelp"/>
         </Menu>
-        <StatusBar DockPanel.Dock="Bottom">
-            <TextBlock x:Name="Status" Text="Добавьте изображения и отметьте по две соответствующие точки." TextWrapping="Wrap"/>
-        </StatusBar>
-        <Grid Margin="12">
+        <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="{StaticResource LineBrush}"
+                BorderThickness="0,1,0,0" Padding="16,8">
+            <TextBlock x:Name="Status" Text="Добавьте изображения для разметки."
+                       Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+        </Border>
+        <Grid Margin="14">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="240"/>
+                <ColumnDefinition Width="280"/>
                 <ColumnDefinition Width="12"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Grid.Resources>
-                <Style TargetType="Button">
-                    <Setter Property="Margin" Value="0,0,6,6"/>
-                    <Setter Property="Padding" Value="8,4"/>
-                </Style>
-            </Grid.Resources>
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Слои · верхний поверх нижнего" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <WrapPanel DockPanel.Dock="Top">
-                    <Button Content="Добавить" Click="AddImages"/>
-                    <Button x:Name="ReplaceButton" Content="Заменить" Click="ReplaceImage"/>
-                    <Button x:Name="DeleteButton" Content="Удалить" Click="DeleteLayer"/>
-                    <Button x:Name="UpButton" Content="↑" Click="MoveUp" ToolTip="Поднять слой"/>
-                    <Button x:Name="DownButton" Content="↓" Click="MoveDown" ToolTip="Опустить слой"/>
-                </WrapPanel>
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                    <WrapPanel>
-                        <Button x:Name="Point1Button" Content="Точка 1" Click="SetPoint1"/>
-                        <Button x:Name="Point2Button" Content="Точка 2" Click="SetPoint2"/>
-                    </WrapPanel>
-                    <TextBlock x:Name="PointInfo" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                    <Label Content="Непрозрачность" Target="{Binding ElementName=OpacitySlider}" Padding="0,4"/>
-                    <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Value="1"
-                            ValueChanged="ChangeOpacity" Margin="0,0,0,8"/>
-                    <Button x:Name="AlignButton" Content="Наложить" Click="AlignImages" HorizontalAlignment="Left" ToolTipService.ShowOnDisabled="True"/>
-                    <CheckBox x:Name="CircleToggle" Content="Круг сравнения" Margin="0,4,0,8"
-                              Checked="ToggleCircle" Unchecked="ToggleCircle"/>
-                    <TextBlock Text="Радиус круга"/>
-                    <Slider x:Name="RadiusSlider" Minimum="20" Maximum="200" Value="60"
-                            ValueChanged="ChangeRadius" IsEnabled="{Binding IsEnabled, ElementName=CircleToggle}"/>
-                    <Button Content="Вписать в окно" Click="FitView" HorizontalAlignment="Left"/>
-                </StackPanel>
-                <ListBox x:Name="LayerList" DisplayMemberPath="Name" SelectionChanged="SelectLayer" AutomationProperties.Name="Слои"/>
-            </DockPanel>
-            <DockPanel Grid.Column="2">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
-                <ComboBox x:Name="ModeSelector" SelectedIndex="0" Width="140"
-                          SelectionChanged="ChangeMode" Margin="0,0,0,8">
-                    <ComboBoxItem Content="Разметка"/>
-                    <ComboBoxItem Content="Наложение"/>
-                </ComboBox>
-                <TextBlock x:Name="ZoomText" Text="100%" Margin="12,4"/>
-                <Button Content="100%" Click="ActualSize"/>
-                </StackPanel>
-                <local:ImageViewport x:Name="Viewport"/>
-            </DockPanel>
+            <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="14">
+                <DockPanel SizeChanged="ResizeSidebar">
+                    <TextBlock DockPanel.Dock="Top" Text="Слои" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <WrapPanel>
+                            <Button Content="Добавить" Click="AddImages" Width="116" ToolTip="Добавить одно или несколько изображений"/>
+                            <Button x:Name="ReplaceButton" Content="Заменить" Click="ReplaceImage" Width="116" Margin="0,0,0,6"/>
+                        </WrapPanel>
+                        <WrapPanel>
+                            <Button x:Name="DeleteButton" Content="Удалить" Click="DeleteLayer" Width="116"/>
+                            <Button x:Name="UpButton" Content="↑" Width="55" Click="MoveUp" ToolTip="Поднять слой" AutomationProperties.Name="Поднять слой"/>
+                            <Button x:Name="DownButton" Content="↓" Width="55" Click="MoveDown" ToolTip="Опустить слой" AutomationProperties.Name="Опустить слой" Margin="0,0,0,6"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <ScrollViewer x:Name="LayerSettings" DockPanel.Dock="Bottom" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="298">
+                        <StackPanel Margin="0,12,0,0">
+                            <Separator Margin="0,0,0,12"/>
+                            <UniformGrid Columns="2" Rows="1">
+                                <Button x:Name="Point1Button" Content="Точка 1" Click="SetPoint1" Foreground="#2563EB"/>
+                                <Button x:Name="Point2Button" Content="Точка 2" Click="SetPoint2" Foreground="#AD5700" Margin="0,0,0,6"/>
+                            </UniformGrid>
+                            <TextBlock x:Name="PointInfo" Foreground="{StaticResource MutedBrush}" FontSize="12"
+                                       LineHeight="18" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                            <Grid>
+                                <TextBlock Text="Непрозрачность"/>
+                                <TextBlock Text="{Binding Value, ElementName=OpacitySlider, StringFormat={}{0:P0}}"
+                                           HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                            </Grid>
+                            <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Value="1"
+                                    ValueChanged="ChangeOpacity" AutomationProperties.Name="Непрозрачность слоя"/>
+                            <Button x:Name="AlignButton" Content="Наложить" Click="AlignImages" Style="{StaticResource PrimaryButton}"
+                                    HorizontalAlignment="Stretch" Margin="0,0,0,12" ToolTipService.ShowOnDisabled="True"/>
+                            <CheckBox x:Name="CircleToggle" Content="Круг сравнения" Margin="0,0,0,8"
+                                      Checked="ToggleCircle" Unchecked="ToggleCircle"/>
+                            <Grid>
+                                <TextBlock Text="Радиус круга" Foreground="{StaticResource MutedBrush}"/>
+                                <TextBlock Text="{Binding Value, ElementName=RadiusSlider, StringFormat={}{0:0} px}"
+                                           HorizontalAlignment="Right" Foreground="{StaticResource MutedBrush}"/>
+                            </Grid>
+                            <Slider x:Name="RadiusSlider" Minimum="20" Maximum="200" Value="60"
+                                    ValueChanged="ChangeRadius" IsEnabled="{Binding IsEnabled, ElementName=CircleToggle}"
+                                    AutomationProperties.Name="Радиус круга сравнения"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <ListBox x:Name="LayerList" SelectionChanged="SelectLayer" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="Слои" MinHeight="64">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Layer.Name}"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Margin" Value="0,0,0,6"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Card" Padding="6" CornerRadius="6" Background="White"
+                                                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Card" Property="Background" Value="{StaticResource AccentSoftBrush}"/>
+                                                    <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                    <Setter TargetName="Card" Property="BorderThickness" Value="2"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ToolTip="{Binding Layer.FilePath}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="42"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Background="#EEF1F5" CornerRadius="3" Height="40" ClipToBounds="True">
+                                        <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Layer.Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="#243147"/>
+                                        <DockPanel Margin="0,4,0,0">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Basis}" Foreground="#2563EB" FontSize="11"/>
+                                            <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="11">
+                                                <TextBlock.Text>
+                                                    <MultiBinding Converter="{StaticResource PointStatus}">
+                                                        <Binding Path="Layer.Point1"/>
+                                                        <Binding Path="Layer.Point2"/>
+                                                    </MultiBinding>
+                                                </TextBlock.Text>
+                                            </TextBlock>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,8" LastChildFill="False">
+                    <ComboBox x:Name="ModeSelector" Width="142" MinHeight="34" SelectedIndex="0"
+                              SelectionChanged="ChangeMode" Margin="0,0,10,6" VerticalContentAlignment="Center"
+                              AutomationProperties.Name="Режим просмотра">
+                        <ComboBoxItem Content="Разметка"/>
+                        <ComboBoxItem x:Name="OverlayModeItem" Content="Наложение"/>
+                    </ComboBox>
+                    <TextBlock x:Name="ZoomText" Text="100%" MinWidth="54" VerticalAlignment="Center" Margin="0,0,8,6" TextAlignment="Center"/>
+                    <Button x:Name="ActualSizeButton" Content="100%" Click="ActualSize" ToolTip="Масштаб один пиксель изображения к одной единице WPF"/>
+                    <Button x:Name="FitButton" Content="Вписать" Click="FitView" Margin="0,0,0,6" ToolTip="Показать изображение целиком"/>
+                </DockPanel>
+                <Border Grid.Row="1" CornerRadius="10" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" ClipToBounds="True">
+                    <Grid>
+                        <local:ImageViewport x:Name="Viewport"/>
+                        <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320" Margin="24">
+                            <TextBlock Text="Добавьте изображения" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" Margin="0,0,0,10"/>
+                            <TextBlock Text="Отметьте две одинаковые детали на каждом слое, затем нажмите «Наложить»."
+                                       TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,18"/>
+                            <Button Content="Добавить изображения" Click="AddImages" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <TextBlock x:Name="Readiness" Grid.Row="2" Foreground="{StaticResource MutedBrush}" Margin="2,10,2,0"
+                           FontSize="12" TextWrapping="Wrap"/>
+            </Grid>
         </Grid>
     </DockPanel>
 </Window>

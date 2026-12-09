@@ -23,6 +23,9 @@ public partial class MainWindow : Window
         LayerList.ItemsSource = session.Project.Layers;
         session.Changed += SessionChanged;
         Viewport.PointPicked += PickPoint;
+        Viewport.PointMoved += MovePoint;
+        Viewport.InteractionChanged += UpdateControls;
+        Viewport.ZoomChanged += value => ZoomText.Text = $"{value * 100:0.##}%";
         PreviewKeyDown += HandleKeys;
         Closing += ConfirmClose;
         UpdateControls();
@@ -145,6 +148,13 @@ public partial class MainWindow : Window
         UpdateControls();
     }
 
+    private void MovePoint(int number, ImagePoint point)
+    {
+        if (Selected is not { } layer) return;
+        if (number == 1) layer.Point1 = point;
+        else layer.Point2 = point;
+    }
+
     private void UpdateControls()
     {
         if (!ready) return;
@@ -156,6 +166,8 @@ public partial class MainWindow : Window
         DownButton.IsEnabled = selected && LayerList.SelectedIndex < session.Project.Layers.Count - 1;
         Point1Button.IsEnabled = selected;
         Point2Button.IsEnabled = selected;
+        Point1Button.FontWeight = Viewport.PointToSet == 1 ? FontWeights.Bold : FontWeights.Normal;
+        Point2Button.FontWeight = Viewport.PointToSet == 2 ? FontWeights.Bold : FontWeights.Normal;
         OpacitySlider.IsEnabled = selected;
         var error = session.AlignmentError();
         AlignButton.IsEnabled = error is null;
@@ -168,6 +180,13 @@ public partial class MainWindow : Window
     }
 
     private void FitView(object sender, RoutedEventArgs e) => Viewport.Fit();
+    private void ActualSize(object sender, RoutedEventArgs e) => Viewport.ActualSize();
+    private void ChangeRadius(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!ready) return;
+        Viewport.CircleRadius = e.NewValue;
+        Viewport.InvalidateVisual();
+    }
 
     private void AlignImages(object sender, RoutedEventArgs e)
     {
@@ -266,6 +285,13 @@ public partial class MainWindow : Window
 
     private void HandleKeys(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape)
+        {
+            Viewport.CancelInteraction();
+            Status.Text = "Постановка точки отменена.";
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.F1) { ShowHelp(this, new RoutedEventArgs()); e.Handled = true; return; }
         if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.S)
         {
@@ -320,8 +346,11 @@ public partial class MainWindow : Window
         Непрозрачность действует в обоих режимах.
 
         Колесо — масштаб. Средняя кнопка — перемещение.
+        Перетаскивайте маркеры точек левой кнопкой в режиме разметки.
+        Esc отменяет постановку точки. «100%» задаёт масштаб 1:1.
         «Вписать в окно» показывает результат целиком.
         Круг сравнения открывает слой под верхним изображением.
+        Радиус круга регулируется в экранных пикселях.
         Замена изображения очищает его точки.
 
         Ctrl+N — новый проект. Ctrl+O — открыть.

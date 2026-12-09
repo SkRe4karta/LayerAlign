@@ -14,22 +14,52 @@ public sealed class ImageViewport : FrameworkElement
     private double zoom = 1;
     private Vector offset;
     private Point? dragStart;
+    private int draggedPoint;
     private OverlayScene? scene;
     private Point? cursor;
+    private int pointToSet;
+    private bool fitOnResize = true;
+
     public bool ComparisonCircle { get; set; }
+    public double CircleRadius { get; set; } = 60;
+    public double Zoom => zoom;
     internal bool IsOverlay => scene is not null;
-    public int PointToSet { get; set; }
+    public int PointToSet
+    {
+        get => pointToSet;
+        set
+        {
+            if (pointToSet == value) return;
+            pointToSet = value;
+            Cursor = value == 0 ? Cursors.Arrow : Cursors.Cross;
+            InteractionChanged?.Invoke();
+        }
+    }
+
     public event Action<ImagePoint>? PointPicked;
+    public event Action<int, ImagePoint>? PointMoved;
+    public event Action<double>? ZoomChanged;
+    public event Action? InteractionChanged;
 
     public ImageViewport()
     {
         ClipToBounds = true;
         Focusable = true;
-        SizeChanged += (_, _) => Fit();
+        SizeChanged += (_, e) =>
+        {
+            if (fitOnResize) Fit();
+            else
+            {
+                offset += new Vector((e.NewSize.Width - e.PreviousSize.Width) / 2,
+                    (e.NewSize.Height - e.PreviousSize.Height) / 2);
+                InvalidateVisual();
+            }
+        };
     }
 
     public void ShowImage(ImageLayer? selected, BitmapSource? bitmap, bool fit = true)
     {
+        if (scene is not null || layer != selected) CancelInteraction();
         scene = null;
         layer = selected;
         image = bitmap;
@@ -37,39 +67,66 @@ public sealed class ImageViewport : FrameworkElement
         InvalidateVisual();
     }
 
+    private Rect ContentBounds => scene?.Bounds ??
+        (image is null ? Rect.Empty : new Rect(0, 0, image.PixelWidth, image.PixelHeight));
+
     public void Fit()
     {
-        if (ActualWidth <= 0 || ActualHeight <= 0) return;
-        var bounds = scene?.Bounds ?? (image is null ? Rect.Empty : new Rect(0, 0, image.PixelWidth, image.PixelHeight));
-        if (bounds.IsEmpty) return;
+        fitOnResize = true;
+        var bounds = ContentBounds;
+        if (bounds.IsEmpty || ActualWidth <= 0 || ActualHeight <= 0) return;
         zoom = Math.Min(ActualWidth / bounds.Width, ActualHeight / bounds.Height) * 0.94;
-        offset = new Vector((ActualWidth - bounds.Width * zoom) / 2 - bounds.X * zoom,
-            (ActualHeight - bounds.Height * zoom) / 2 - bounds.Y * zoom);
+        Center(bounds);
+        ViewChanged();
+    }
+
+    public void ActualSize()
+    {
+        fitOnResize = false;
+        zoom = 1;
+        if (!ContentBounds.IsEmpty) Center(ContentBounds);
+        ViewChanged();
+    }
+
+    private void Center(Rect bounds) => offset = new Vector(
+        (ActualWidth - bounds.Width * zoom) / 2 - bounds.X * zoom,
+        (ActualHeight - bounds.Height * zoom) / 2 - bounds.Y * zoom);
+
+    private void ViewChanged()
+    {
+        ZoomChanged?.Invoke(zoom);
         InvalidateVisual();
     }
 
     internal void ShowOverlay(OverlayScene overlay, bool fit = true)
     {
+        CancelInteraction();
         scene = overlay;
-        PointToSet = 0;
         if (fit) Fit();
         InvalidateVisual();
     }
 
+    public void CancelInteraction()
+    {
+        PointToSet = 0;
+        dragStart = null;
+        draggedPoint = 0;
+        if (IsMouseCaptured) ReleaseMouseCapture();
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
-        dc.DrawRectangle(Brushes.Gainsboro, null, new Rect(RenderSize));
+        dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(226, 231, 238)), null, new Rect(RenderSize));
         if (scene is not null)
         {
             dc.PushTransform(new TranslateTransform(offset.X, offset.Y));
             dc.PushTransform(new ScaleTransform(zoom, zoom));
-            Point? hole = ComparisonCircle && cursor is { } p
-                ? new Point((p.X - offset.X) / zoom, (p.Y - offset.Y) / zoom) : null;
-            scene.Draw(dc, hole, 60 / zoom);
+            Point? hole = ComparisonCircle && cursor is { } p ? ToImagePoint(p) : null;
+            scene.Draw(dc, hole, CircleRadius / zoom);
             dc.Pop();
             dc.Pop();
             if (ComparisonCircle && cursor is { } center)
-                dc.DrawEllipse(null, new Pen(Brushes.DimGray, 1), center, 60, 60);
+                dc.DrawEllipse(null, new Pen(Brushes.DimGray, 1), center, CircleRadius, CircleRadius);
             return;
         }
         if (image is null) return;
@@ -80,18 +137,33 @@ public sealed class ImageViewport : FrameworkElement
         dc.Pop();
         dc.Pop();
         dc.Pop();
-        DrawPoint(dc, layer?.Point1, "1");
-        DrawPoint(dc, layer?.Point2, "2");
+        DrawPoint(dc, layer?.Point1, "1", Brushes.RoyalBlue);
+        DrawPoint(dc, layer?.Point2, "2", Brushes.DarkOrange);
     }
 
-    private void DrawPoint(DrawingContext dc, ImagePoint? point, string label)
+    private Point ToImagePoint(Point screen) => new((screen.X - offset.X) / zoom, (screen.Y - offset.Y) / zoom);
+    private Point ToScreenPoint(ImagePoint p) => new(p.X * zoom + offset.X, p.Y * zoom + offset.Y);
+
+    private void DrawPoint(DrawingContext dc, ImagePoint? point, string label, Brush color)
     {
         if (point is not { } p) return;
-        var screen = new Point(p.X * zoom + offset.X, p.Y * zoom + offset.Y);
-        dc.DrawEllipse(Brushes.White, new Pen(Brushes.Crimson, 2), screen, 7, 7);
+        var screen = ToScreenPoint(p);
+        dc.DrawEllipse(Brushes.White, new Pen(color, 2), screen, 8, 8);
         var text = new FormattedText(label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            new Typeface("Segoe UI"), 15, Brushes.Crimson, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        dc.DrawText(text, screen + new Vector(10, -20));
+            new Typeface("Segoe UI"), 15, color, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        dc.DrawText(text, screen + new Vector(11, -21));
+    }
+
+    private bool HitsPoint(Point screen, ImagePoint? point) =>
+        point is { } p && (ToScreenPoint(p) - screen).Length <= 12;
+
+    private void MovePoint(int number, Point screen)
+    {
+        if (image is null || scene is not null) return;
+        var p = ToImagePoint(screen);
+        PointMoved?.Invoke(number, new ImagePoint(
+            Math.Clamp(p.X, 0, image.PixelWidth - 1),
+            Math.Clamp(p.Y, 0, image.PixelHeight - 1)));
     }
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
@@ -101,16 +173,26 @@ public sealed class ImageViewport : FrameworkElement
         var p = e.GetPosition(this);
         if (e.ChangedButton == MouseButton.Middle)
         {
+            fitOnResize = false;
             dragStart = p;
             CaptureMouse();
         }
-        else if (e.ChangedButton == MouseButton.Left && PointToSet != 0 && image is not null)
+        else if (e.ChangedButton == MouseButton.Left && scene is null && image is not null)
         {
-            var x = (p.X - offset.X) / zoom;
-            var y = (p.Y - offset.Y) / zoom;
-            if (x >= 0 && y >= 0 && x < image.PixelWidth && y < image.PixelHeight)
-                PointPicked?.Invoke(new ImagePoint(x, y));
+            if (PointToSet != 0)
+            {
+                var point = ToImagePoint(p);
+                if (point.X >= 0 && point.Y >= 0 && point.X < image.PixelWidth && point.Y < image.PixelHeight)
+                    PointPicked?.Invoke(new ImagePoint(point.X, point.Y));
+            }
+            else
+            {
+                if (HitsPoint(p, layer?.Point1)) draggedPoint = 1;
+                else if (HitsPoint(p, layer?.Point2)) draggedPoint = 2;
+                if (draggedPoint != 0) CaptureMouse();
+            }
         }
+        e.Handled = true;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -118,10 +200,14 @@ public sealed class ImageViewport : FrameworkElement
         base.OnMouseMove(e);
         cursor = e.GetPosition(this);
         if (ComparisonCircle) InvalidateVisual();
+        if (draggedPoint != 0)
+        {
+            MovePoint(draggedPoint, cursor.Value);
+            return;
+        }
         if (dragStart is not { } start) return;
-        var next = e.GetPosition(this);
-        offset += next - start;
-        dragStart = next;
+        offset += cursor.Value - start;
+        dragStart = cursor;
         InvalidateVisual();
     }
 
@@ -135,14 +221,15 @@ public sealed class ImageViewport : FrameworkElement
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
         base.OnMouseUp(e);
-        if (e.ChangedButton != MouseButton.Middle) return;
-        dragStart = null;
-        ReleaseMouseCapture();
+        if (e.ChangedButton == MouseButton.Middle) dragStart = null;
+        if (e.ChangedButton == MouseButton.Left) draggedPoint = 0;
+        if (dragStart is null && draggedPoint == 0 && IsMouseCaptured) ReleaseMouseCapture();
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)
     {
         dragStart = null;
+        draggedPoint = 0;
         base.OnLostMouseCapture(e);
     }
 
@@ -153,7 +240,8 @@ public sealed class ImageViewport : FrameworkElement
         var next = Math.Clamp(zoom * (e.Delta > 0 ? 1.2 : 1 / 1.2), 0.001, 100);
         offset = (Vector)p - ((Vector)p - offset) * (next / zoom);
         zoom = next;
-        InvalidateVisual();
+        fitOnResize = false;
+        ViewChanged();
         e.Handled = true;
     }
 }

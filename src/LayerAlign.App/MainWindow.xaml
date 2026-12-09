@@ -7,11 +7,13 @@
     <DockPanel>
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="_Файл">
+                <MenuItem Header="Новый проект" InputGestureText="Ctrl+N" Click="NewProject"/>
                 <MenuItem Header="Открыть проект…" InputGestureText="Ctrl+O" Click="OpenProject"/>
                 <MenuItem Header="Сохранить проект…" InputGestureText="Ctrl+S" Click="SaveProject"/>
+                <MenuItem Header="Сохранить как…" InputGestureText="Ctrl+Shift+S" Click="SaveProjectAs"/>
                 <Separator/>
-                <MenuItem Header="Экспортировать PNG…" Click="ExportPng"/>
-                <MenuItem Header="Копировать результат" Click="CopyResult"/>
+                <MenuItem x:Name="ExportMenu" Header="Экспортировать PNG…" Click="ExportPng"/>
+                <MenuItem x:Name="CopyMenu" Header="Копировать результат" Click="CopyResult"/>
             </MenuItem>
             <MenuItem Header="_Справка" InputGestureText="F1" Click="ShowHelp"/>
         </Menu>
@@ -34,28 +36,35 @@
                 <TextBlock DockPanel.Dock="Top" Text="Слои · верхний поверх нижнего" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <WrapPanel DockPanel.Dock="Top">
                     <Button Content="Добавить" Click="AddImages"/>
-                    <Button Content="Заменить" Click="ReplaceImage"/>
-                    <Button Content="Удалить" Click="DeleteLayer"/>
-                    <Button Content="↑" Click="MoveUp" ToolTip="Поднять слой"/>
-                    <Button Content="↓" Click="MoveDown" ToolTip="Опустить слой"/>
+                    <Button x:Name="ReplaceButton" Content="Заменить" Click="ReplaceImage"/>
+                    <Button x:Name="DeleteButton" Content="Удалить" Click="DeleteLayer"/>
+                    <Button x:Name="UpButton" Content="↑" Click="MoveUp" ToolTip="Поднять слой"/>
+                    <Button x:Name="DownButton" Content="↓" Click="MoveDown" ToolTip="Опустить слой"/>
                 </WrapPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                     <WrapPanel>
-                        <Button Content="Точка 1" Click="SetPoint1"/>
-                        <Button Content="Точка 2" Click="SetPoint2"/>
+                        <Button x:Name="Point1Button" Content="Точка 1" Click="SetPoint1"/>
+                        <Button x:Name="Point2Button" Content="Точка 2" Click="SetPoint2"/>
                     </WrapPanel>
                     <TextBlock x:Name="PointInfo" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <Label Content="Непрозрачность" Target="{Binding ElementName=OpacitySlider}" Padding="0,4"/>
                     <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Value="1"
                             ValueChanged="ChangeOpacity" Margin="0,0,0,8"/>
-                    <Button Content="Наложить" Click="AlignImages" HorizontalAlignment="Left"/>
+                    <Button x:Name="AlignButton" Content="Наложить" Click="AlignImages" HorizontalAlignment="Left" ToolTipService.ShowOnDisabled="True"/>
                     <CheckBox x:Name="CircleToggle" Content="Круг сравнения" Margin="0,4,0,8"
                               Checked="ToggleCircle" Unchecked="ToggleCircle"/>
                     <Button Content="Вписать в окно" Click="FitView" HorizontalAlignment="Left"/>
                 </StackPanel>
                 <ListBox x:Name="LayerList" DisplayMemberPath="Name" SelectionChanged="SelectLayer" AutomationProperties.Name="Слои"/>
             </DockPanel>
-            <local:ImageViewport x:Name="Viewport" Grid.Column="2"/>
+            <DockPanel Grid.Column="2">
+                <ComboBox x:Name="ModeSelector" DockPanel.Dock="Top" SelectedIndex="0"
+                          SelectionChanged="ChangeMode" Margin="0,0,0,8">
+                    <ComboBoxItem Content="Разметка"/>
+                    <ComboBoxItem Content="Наложение"/>
+                </ComboBox>
+                <local:ImageViewport x:Name="Viewport"/>
+            </DockPanel>
         </Grid>
     </DockPanel>
 </Window>

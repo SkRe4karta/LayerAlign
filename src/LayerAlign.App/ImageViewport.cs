@@ -75,7 +75,9 @@ public sealed class ImageViewport : FrameworkElement
         if (image is null) return;
         dc.PushTransform(new TranslateTransform(offset.X, offset.Y));
         dc.PushTransform(new ScaleTransform(zoom, zoom));
+        dc.PushOpacity(layer?.Opacity ?? 1);
         dc.DrawImage(image, new Rect(0, 0, image.PixelWidth, image.PixelHeight));
+        dc.Pop();
         dc.Pop();
         dc.Pop();
         DrawPoint(dc, layer?.Point1, "1");

@@ -16,7 +16,13 @@ public sealed class ImageLayer : INotifyPropertyChanged
     public string FilePath
     {
         get => filePath;
-        set { filePath = value; Changed(); Changed(nameof(Name)); }
+        set
+        {
+            if (filePath == value) return;
+            filePath = value;
+            Changed();
+            Changed(nameof(Name));
+        }
     }
     [JsonIgnore]
     public string Name => Path.GetFileName(FilePath);
@@ -27,6 +33,7 @@ public sealed class ImageLayer : INotifyPropertyChanged
         {
             if (!double.IsFinite(value) || value < 0 || value > 1)
                 throw new ArgumentOutOfRangeException(nameof(value), "Непрозрачность должна быть от 0 до 1.");
+            if (opacity == value) return;
             opacity = value;
             Changed();
         }
@@ -34,12 +41,12 @@ public sealed class ImageLayer : INotifyPropertyChanged
     public ImagePoint? Point1
     {
         get => point1;
-        set { point1 = value; Changed(); }
+        set { if (point1 == value) return; point1 = value; Changed(); }
     }
     public ImagePoint? Point2
     {
         get => point2;
-        set { point2 = value; Changed(); }
+        set { if (point2 == value) return; point2 = value; Changed(); }
     }
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Changed([CallerMemberName] string? name = null) =>

@@ -53,16 +53,23 @@
                     <Button x:Name="AlignButton" Content="Наложить" Click="AlignImages" HorizontalAlignment="Left" ToolTipService.ShowOnDisabled="True"/>
                     <CheckBox x:Name="CircleToggle" Content="Круг сравнения" Margin="0,4,0,8"
                               Checked="ToggleCircle" Unchecked="ToggleCircle"/>
+                    <TextBlock Text="Радиус круга"/>
+                    <Slider x:Name="RadiusSlider" Minimum="20" Maximum="200" Value="60"
+                            ValueChanged="ChangeRadius" IsEnabled="{Binding IsEnabled, ElementName=CircleToggle}"/>
                     <Button Content="Вписать в окно" Click="FitView" HorizontalAlignment="Left"/>
                 </StackPanel>
                 <ListBox x:Name="LayerList" DisplayMemberPath="Name" SelectionChanged="SelectLayer" AutomationProperties.Name="Слои"/>
             </DockPanel>
             <DockPanel Grid.Column="2">
-                <ComboBox x:Name="ModeSelector" DockPanel.Dock="Top" SelectedIndex="0"
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <ComboBox x:Name="ModeSelector" SelectedIndex="0" Width="140"
                           SelectionChanged="ChangeMode" Margin="0,0,0,8">
                     <ComboBoxItem Content="Разметка"/>
                     <ComboBoxItem Content="Наложение"/>
                 </ComboBox>
+                <TextBlock x:Name="ZoomText" Text="100%" Margin="12,4"/>
+                <Button Content="100%" Click="ActualSize"/>
+                </StackPanel>
                 <local:ImageViewport x:Name="Viewport"/>
             </DockPanel>
         </Grid>

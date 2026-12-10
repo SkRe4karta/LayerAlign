@@ -6,6 +6,12 @@ namespace LayerAlign.App;
 internal static class ImageFiles
 {
     public const string Filter = "Изображения|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.heif;*.heic;*.bmp|Все файлы|*.*";
+    private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".heif", ".heic", ".bmp"
+    };
+
+    public static bool IsSupported(string path) => Extensions.Contains(Path.GetExtension(path));
 
     public static BitmapSource Load(string path)
     {

@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         try { operation(); return true; }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            MessageBox.Show(this, exception.Message, "Наложение изображений", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.ShowMessage(this, "Не удалось выполнить действие", exception.Message);
             return false;
         }
     }
@@ -83,6 +83,37 @@ public partial class MainWindow : Window
         session.Add(paths);
         if (session.Project.Layers.Count > 0) LayerList.SelectedIndex = 0;
         UpdateSelection(true);
+    }
+
+    private static string[] DroppedImages(IDataObject data)
+    {
+        if (!data.GetDataPresent(DataFormats.FileDrop) || data.GetData(DataFormats.FileDrop) is not string[] paths)
+            return [];
+        return paths.Length > 0 && paths.All(path => ImageFiles.IsSupported(path) && File.Exists(path)) ? paths : [];
+    }
+
+    private void PreviewFileDrag(object sender, DragEventArgs e)
+    {
+        var accepted = (e.AllowedEffects & DragDropEffects.Copy) != 0 && DroppedImages(e.Data).Length > 0;
+        e.Effects = accepted ? DragDropEffects.Copy : DragDropEffects.None;
+        DropHint.Visibility = accepted ? Visibility.Visible : Visibility.Collapsed;
+        e.Handled = true;
+    }
+
+    private void LeaveFileDrag(object sender, DragEventArgs e) => DropHint.Visibility = Visibility.Collapsed;
+
+    private void DropFiles(object sender, DragEventArgs e)
+    {
+        DropHint.Visibility = Visibility.Collapsed;
+        e.Handled = true;
+        e.Effects = DragDropEffects.None;
+        var paths = DroppedImages(e.Data);
+        if ((e.AllowedEffects & DragDropEffects.Copy) == 0 || paths.Length == 0) return;
+        if (Run(() => AddPaths(paths)))
+        {
+            e.Effects = DragDropEffects.Copy;
+            Status.Text = $"Добавлено изображений · {paths.Length}. Отметьте точки на новых слоях.";
+        }
     }
 
     private void ReplaceImage(object sender, RoutedEventArgs e)
@@ -251,9 +282,8 @@ public partial class MainWindow : Window
     private bool ConfirmDiscard()
     {
         if (!session.IsDirty) return true;
-        var answer = MessageBox.Show(this, "Сохранить изменения текущего проекта?", "Несохранённые изменения",
-            MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-        return answer == MessageBoxResult.No || (answer == MessageBoxResult.Yes && Save(false));
+        var answer = AppDialog.Confirm(this);
+        return answer == SaveDecision.Discard || (answer == SaveDecision.Save && Save(false));
     }
 
     private void ConfirmClose(object? sender, CancelEventArgs e) => e.Cancel = !ConfirmDiscard();
@@ -319,7 +349,7 @@ public partial class MainWindow : Window
 
     private void HandleKeys(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.Escape && (Viewport.PointToSet != 0 || Viewport.IsMouseCaptured))
         {
             Viewport.CancelInteraction();
             Status.Text = "Постановка точки отменена.";
@@ -371,9 +401,10 @@ public partial class MainWindow : Window
         Status.Text = "Результат скопирован в буфер обмена.";
     });
 
-    private void ShowHelp(object sender, RoutedEventArgs e) => MessageBox.Show(this,
+    private void ShowHelp(object sender, RoutedEventArgs e) => AppDialog.ShowMessage(this, "Управление и параметры запуска",
         """
-        Добавьте изображения и поставьте по две соответствующие точки на каждом.
+        Добавьте изображения кнопкой или перетащите их из Проводника в окно.
+        Поставьте по две соответствующие точки на каждом слое.
         «Разметка» показывает исходник, «Наложение» совмещает все слои.
         В режиме наложения выбор слоя сохраняет общий вид.
         Нижний слой служит основой. Изменение разметки сбрасывает наложение.
@@ -400,5 +431,5 @@ public partial class MainWindow : Window
 
         PNG, JPEG, TIFF (первая страница), BMP и HEIF/HEIC.
         Для HEIF/HEIC нужны совместимые кодеки HEIF/HEVC в Windows.
-        """, "Управление и параметры запуска", MessageBoxButton.OK, MessageBoxImage.Information);
+        """);
 }

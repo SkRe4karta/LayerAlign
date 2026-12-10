@@ -34,7 +34,7 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="14">
-                <DockPanel SizeChanged="ResizeSidebar">
+                <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="Слои" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12"/>
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                         <WrapPanel>
@@ -47,39 +47,37 @@
                             <Button x:Name="DownButton" Content="↓" Width="55" Click="MoveDown" ToolTip="Опустить слой" AutomationProperties.Name="Опустить слой" Margin="0,0,0,6"/>
                         </WrapPanel>
                     </StackPanel>
-                    <ScrollViewer x:Name="LayerSettings" DockPanel.Dock="Bottom" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" MaxHeight="298">
-                        <StackPanel Margin="0,12,0,0">
-                            <Separator Margin="0,0,0,12"/>
+                    <StackPanel x:Name="LayerSettings" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                            <Separator Margin="0,0,0,8"/>
                             <UniformGrid Columns="2" Rows="1">
                                 <Button x:Name="Point1Button" Content="Точка 1" Click="SetPoint1" Foreground="#2563EB"/>
                                 <Button x:Name="Point2Button" Content="Точка 2" Click="SetPoint2" Foreground="#AD5700" Margin="0,0,0,6"/>
                             </UniformGrid>
                             <TextBlock x:Name="PointInfo" Foreground="{StaticResource MutedBrush}" FontSize="12"
-                                       LineHeight="18" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                       LineHeight="18" TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <Grid>
                                 <TextBlock Text="Непрозрачность"/>
                                 <TextBlock Text="{Binding Value, ElementName=OpacitySlider, StringFormat={}{0:P0}}"
                                            HorizontalAlignment="Right" FontWeight="SemiBold"/>
                             </Grid>
-                            <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Value="1"
+                            <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Value="1" Margin="0,4,0,4"
                                     ValueChanged="ChangeOpacity" AutomationProperties.Name="Непрозрачность слоя"/>
                             <Button x:Name="AlignButton" Content="Наложить" Click="AlignImages" Style="{StaticResource PrimaryButton}"
-                                    HorizontalAlignment="Stretch" Margin="0,0,0,12" ToolTipService.ShowOnDisabled="True"/>
-                            <CheckBox x:Name="CircleToggle" Content="Круг сравнения" Margin="0,0,0,8"
+                                    HorizontalAlignment="Stretch" Margin="0,0,0,8" ToolTipService.ShowOnDisabled="True"/>
+                            <CheckBox x:Name="CircleToggle" Content="Круг сравнения" Margin="0,0,0,6"
                                       Checked="ToggleCircle" Unchecked="ToggleCircle"/>
                             <Grid>
                                 <TextBlock Text="Радиус круга" Foreground="{StaticResource MutedBrush}"/>
                                 <TextBlock Text="{Binding Value, ElementName=RadiusSlider, StringFormat={}{0:0} px}"
                                            HorizontalAlignment="Right" Foreground="{StaticResource MutedBrush}"/>
                             </Grid>
-                            <Slider x:Name="RadiusSlider" Minimum="20" Maximum="200" Value="60"
+                            <Slider x:Name="RadiusSlider" Minimum="20" Maximum="200" Value="60" Margin="0,4,0,4"
                                     ValueChanged="ChangeRadius" IsEnabled="{Binding IsEnabled, ElementName=CircleToggle}"
                                     AutomationProperties.Name="Радиус круга сравнения"/>
-                        </StackPanel>
-                    </ScrollViewer>
+                    </StackPanel>
                     <ListBox x:Name="LayerList" SelectionChanged="SelectLayer" Background="Transparent" BorderThickness="0"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Hidden"
-                             AutomationProperties.Name="Слои" MinHeight="64">
+                             AutomationProperties.Name="Слои" MinHeight="52">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="AutomationProperties.Name" Value="{Binding Layer.Name}"/>

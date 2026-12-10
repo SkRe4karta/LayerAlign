@@ -243,8 +243,6 @@ public partial class MainWindow : Window
     }
 
     private void FitView(object sender, RoutedEventArgs e) => Viewport.Fit();
-    private void ResizeSidebar(object sender, SizeChangedEventArgs e) =>
-        LayerSettings.MaxHeight = Math.Clamp(e.NewSize.Height - 210, 170, 298);
     private void ActualSize(object sender, RoutedEventArgs e) => Viewport.ActualSize();
     private void ChangeRadius(object sender, RoutedPropertyChangedEventArgs<double> e)
     {

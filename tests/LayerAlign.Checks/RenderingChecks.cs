@@ -18,6 +18,10 @@ internal static class RenderingChecks
         var image = scene.RenderBitmap();
         Check.That(image.PixelWidth == 64 && image.PixelHeight == 48, "Неверные границы результата.");
         Check.That(Check.Pixel(image, 32, 24).B == 255, "Нарушен порядок слоёв.");
+        session.Move(0, 1);
+        var reordered = new OverlayScene(session.Project, session.Images).RenderBitmap();
+        Check.That(Check.Pixel(reordered, 32, 24).R == 255, "Экспорт не учитывает перестановку слоёв.");
+        session.Move(0, 1);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen()) scene.Draw(dc, new Point(32, 24), 8);
         var withCircle = new RenderTargetBitmap(64, 48, 96, 96, PixelFormats.Pbgra32);

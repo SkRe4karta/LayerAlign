@@ -23,6 +23,7 @@ internal static class Program
             Run("Масштаб, вращение и сдвиг", Transforms);
             Run("Загрузка изображений и TIFF", Formats);
             Run("Слои, JSON и ошибки операций", Sessions);
+            Run("Повреждённые проекты и сохранность сеанса", InvalidProjects);
             Run("Наложение, круг, экспорт и зум", RenderingChecks.Run);
             Run("Параметры запуска, интерфейс и перетаскивание", InterfaceChecks.Run);
             if (args.Contains("--desktop")) Run("Диалоги и буфер обмена", InterfaceChecks.Desktop);
@@ -181,5 +182,47 @@ internal static class Program
         session.New();
         basis.Opacity = 0.2;
         Check.That(!session.IsDirty && session.Project.Layers.Count == 0, "Старые подписки меняют новый проект.");
+    }
+
+    private static void InvalidProjects()
+    {
+        var session = new ProjectSession();
+        session.Add([Check.FilePath("red.png")]);
+        Check.Mark(session.Project.Layers[0]);
+        var saved = Check.FilePath("valid.json");
+        session.Save(saved);
+        var original = session.Project;
+        var bitmap = session.Images[original.Layers[0]];
+        foreach (var json in new[]
+        {
+            "null", "[]", "{\"Layers\":null}", "{\"Layers\":[null]}",
+            "{\"Layers\":[{}]}", "{\"Layers\":[],\"Unknown\":1}",
+            """{"Layers":[{"FilePath":"red.png","Opacity":-1}]}""",
+            """{"Layers":[{"FilePath":"red.png","Opacity":2}]}""",
+            """{"Layers":[{"FilePath":"red.png","Point1":{"X":64,"Y":0}}]}""",
+            """{"Layers":[{"FilePath":"red.png","Point2":{"X":0,"Y":-1}}]}"""
+        })
+        {
+            var path = Check.FilePath("invalid.json");
+            File.WriteAllText(path, json);
+            Check.Throws<Exception>(() => session.Load(path));
+            Check.That(ReferenceEquals(session.Project, original) &&
+                ReferenceEquals(session.Images[original.Layers[0]], bitmap) &&
+                session.FilePath == saved && !session.IsDirty,
+                "Ошибка JSON изменила текущий проект, изображения или путь сохранения.");
+        }
+        var oldBytes = File.ReadAllBytes(saved);
+        session.Project.Layers[0].Opacity = 0.7;
+        var denied = false;
+        using (var locked = new FileStream(saved, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            try { session.Save(saved); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { denied = true; }
+        }
+        Check.That(denied, "Сохранение не отклонено при блокировке файла.");
+        Check.That(session.IsDirty && oldBytes.SequenceEqual(File.ReadAllBytes(saved)),
+            "Неудачное сохранение повредило файл или сбросило изменения.");
+        Check.That(!Directory.EnumerateFiles(Check.DirectoryPath, "*.tmp").Any(),
+            "После ошибки остался временный файл.");
     }
 }

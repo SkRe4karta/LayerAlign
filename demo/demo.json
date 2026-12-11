@@ -1,27 +1,27 @@
 {
   "Layers": [
     {
-      "FilePath": "rotated.png",
+      "FilePath": "maps/карта_OSM.PNG",
       "Opacity": 0.6,
       "Point1": {
-        "X": 113.08326112068524,
-        "Y": 103.28265125462805
+        "X": 972,
+        "Y": 811
       },
       "Point2": {
-        "X": 210.42873938211295,
-        "Y": 199.76507380948465
+        "X": 1732,
+        "Y": 961
       }
     },
     {
-      "FilePath": "base.png",
+      "FilePath": "maps/карта_OSM_v2.PNG",
       "Opacity": 1,
       "Point1": {
-        "X": 80,
-        "Y": 80
+        "X": 625,
+        "Y": 892
       },
       "Point2": {
-        "X": 220,
-        "Y": 160
+        "X": 1005,
+        "Y": 967
       }
     }
   ]

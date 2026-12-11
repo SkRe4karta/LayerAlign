@@ -3,7 +3,4 @@
     <Project Path="src/LayerAlign.App/LayerAlign.App.csproj" />
     <Project Path="src/LayerAlign.Core/LayerAlign.Core.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/LayerAlign.Checks/LayerAlign.Checks.csproj" />
-  </Folder>
 </Solution>

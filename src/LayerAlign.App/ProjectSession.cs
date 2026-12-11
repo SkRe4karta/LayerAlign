@@ -68,8 +68,6 @@ internal sealed class ProjectSession
                     throw new InvalidDataException($"Точка слоя «{layer.Name}» находится за границами изображения.");
             }
         }
-        if (loaded.Layers.Count > 0 && loaded.Layers.All(layer => layer.Point1.HasValue && layer.Point2.HasValue))
-            _ = new OverlayScene(loaded, bitmaps);
         Install(loaded, bitmaps, Path.GetFullPath(path));
     }
 
@@ -87,6 +85,28 @@ internal sealed class ProjectSession
         var fullPath = Path.GetFullPath(path);
         if (Images.Keys.Any(layer => string.Equals(layer.FilePath, fullPath, StringComparison.OrdinalIgnoreCase)))
             throw new IOException("Выберите имя, отличающееся от имени исходного изображения.");
+    }
+
+    public BitmapSource ExportPng(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        EnsureOutputPath(fullPath);
+        if (string.Equals(FilePath, fullPath, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Выберите имя, отличающееся от имени файла проекта.");
+        var result = new OverlayScene(Project, Images).RenderBitmap();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(result));
+        var temporaryPath = Path.Combine(Path.GetDirectoryName(fullPath)!, $".{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var stream = File.Create(temporaryPath)) encoder.Save(stream);
+            File.Move(temporaryPath, fullPath, true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+        }
+        return result;
     }
 
     public string? AlignmentError()

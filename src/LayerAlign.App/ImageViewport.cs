@@ -237,12 +237,16 @@ public sealed class ImageViewport : FrameworkElement
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
-        var p = e.GetPosition(this);
-        var next = Math.Clamp(zoom * (e.Delta > 0 ? 1.2 : 1 / 1.2), 0.001, 100);
+        ZoomAt(e.GetPosition(this), e.Delta > 0 ? 1.2 : 1 / 1.2);
+        e.Handled = true;
+    }
+
+    internal void ZoomAt(Point p, double factor)
+    {
+        var next = Math.Clamp(zoom * factor, Math.Min(zoom, 1e-12), Math.Max(zoom, 1e6));
         offset = (Vector)p - ((Vector)p - offset) * (next / zoom);
         zoom = next;
         fitOnResize = false;
         ViewChanged();
-        e.Handled = true;
     }
 }

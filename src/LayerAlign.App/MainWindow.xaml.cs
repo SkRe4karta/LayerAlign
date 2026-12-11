@@ -238,6 +238,12 @@ public partial class MainWindow : Window
         Readiness.Text = Viewport.PointToSet != 0 ? $"Щёлкните для точки {Viewport.PointToSet}. Esc — отмена." :
             Viewport.IsOverlay ? "Колесо — масштаб · средняя кнопка — перемещение" :
             error ?? "Точки готовы. Можно выполнить наложение.";
+        if (Viewport.IsOverlay && Selected is { } current)
+        {
+            var basis = session.Project.Layers[^1];
+            var transform = current == basis ? AlignmentTransform.Identity : AlignmentTransform.Between(current, basis);
+            Readiness.Text = $"Масштаб слоя к основе ×{transform.Scale:0.####} · поворот {transform.RotationDegrees:0.#}°";
+        }
         static string Format(ImagePoint? p) => p is { } point ? $"{point.X:F1}, {point.Y:F1}" : "не задана";
         PointInfo.Text = Selected is { } layer ? $"Точка 1 · {Format(layer.Point1)}\nТочка 2 · {Format(layer.Point2)}" : "";
     }
@@ -373,22 +379,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         Run(() =>
         {
-            session.EnsureOutputPath(dialog.FileName);
-            if (string.Equals(session.FilePath, dialog.FileName, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Выберите имя, отличающееся от имени файла проекта.");
-            var result = new OverlayScene(session.Project, session.Images).RenderBitmap();
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(result));
-            var temporaryPath = Path.Combine(Path.GetDirectoryName(dialog.FileName)!, $".{Guid.NewGuid():N}.tmp");
-            try
-            {
-                using (var stream = File.Create(temporaryPath)) encoder.Save(stream);
-                File.Move(temporaryPath, dialog.FileName, true);
-            }
-            finally
-            {
-                if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
-            }
+            var result = session.ExportPng(dialog.FileName);
             Status.Text = $"PNG сохранён · {result.PixelWidth} × {result.PixelHeight}.";
         });
     }
@@ -406,6 +397,8 @@ public partial class MainWindow : Window
         «Разметка» показывает исходник, «Наложение» совмещает все слои.
         В режиме наложения выбор слоя сохраняет общий вид.
         Нижний слой служит основой. Изменение разметки сбрасывает наложение.
+        Разный масштаб карт учитывается автоматически по расстоянию между точками.
+        В наложении под просмотром показаны масштаб выбранного слоя к основе и угол.
         Непрозрачность действует в обоих режимах.
 
         Колесо — масштаб. Средняя кнопка — перемещение.
